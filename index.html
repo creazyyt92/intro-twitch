@@ -172,6 +172,7 @@ const PLAYLIST = [
 
   { actif: true,  fichier: "musique/YESSIR.wav",
     titre: "Yessir (Instru)",         artiste: "Rarin" },
+
   { actif: true,  fichier: "musique/For-The-Woo.wav",
     titre: "For The Woo",         artiste: "Prod Syn" },
 ];
@@ -250,9 +251,19 @@ audio.addEventListener("playing", () => {
 
 // Si un fichier est introuvable ou illisible, on passe au suivant
 audio.addEventListener("error", () => {
-  erreurAudio = "fichier illisible ou introuvable : " + morceauEnCours.fichier;
-  setTimeout(() => { position = (position + 1) % ordre.length; lireMorceau(); }, 2000);
+  console.error("Erreur audio :", {
+    fichierDemandé: morceauEnCours?.fichier,
+    adresseChargée: audio.currentSrc,
+    code: audio.error?.code,
+    message: audio.error?.message
+  });
+
+  setTimeout(() => {
+    position = (position + 1) % ordre.length;
+    lireMorceau();
+  }, 2000);
 });
+
 
 audio.addEventListener("ended", morceauSuivant);
 
