@@ -152,6 +152,9 @@ audio.addEventListener("loadedmetadata", () => {
 
 const PLAYLIST = [
 
+  { actif: true,  fichier: "musique/For-The-Woo.wav",
+    titre: "For The Woo",         artiste: "Prod Syn" },
+    
   { actif: true,  fichier: "musique/fire-ice.mp3",
     titre: "Fire & Ice (Instrumental)", artiste: "Rarin" },
   
@@ -173,11 +176,10 @@ const PLAYLIST = [
   { actif: true,  fichier: "musique/YESSIR.wav",
     titre: "Yessir (Instru)",         artiste: "Rarin" },
 
-  { actif: true,  fichier: "musique/For-The-Woo.wav",
-    titre: "For The Woo",         artiste: "Prod Syn" },
+  
 ];
 
-const MELANGER_PLAYLIST = true;   // true = ordre aléatoire
+const MELANGER_PLAYLIST = false;   // true = ordre aléatoire
 const VOLUME            = 0.8;     // de 0 (muet) à 1 (max)
 const AFFICHER_ARTISTE  = true;    // false = cache la ligne de l'artiste
    // true = affiche des infos de diagnostic en bas à gauche
