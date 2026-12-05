@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Waiting screen</title>
+<style>
+  /* ============================================================
+     1) RÉGLAGES VISUELS : change les valeurs ici
+     ============================================================ */
+  :root {
+    --fond:        #181818;               /* couleur du fond */
+    --couleur-texte: #f2f2f2;             /* couleur du nom de la musique */
+    --taille-logo: 520px;                 /* largeur du logo */
+    --taille-texte: 24px;                 /* taille du nom de la musique */
+    --police: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html, body {
+    margin: 0; width: 100%; height: 100%;
+    background: var(--fond);
+    overflow: hidden;
+    font-family: var(--police);
+  }
+
+  /* Tout est centré au milieu de l'écran */
+  #scene {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 70px;
+  }
+
+  #logo { width: var(--taille-logo); will-change: filter, transform; }
+
+  /* Zone du nom de la musique */
+  #musique {
+  color: var(--couleur-texte);
+  font-size: var(--taille-texte);
+  letter-spacing: 1px;
+  text-align: center;
+  transition: opacity 0.8s;
+  position: relative;
+  top: 85px; /* augmente cette valeur pour descendre davantage */
+}
+
+  #musique small { display: block; font-size: 0.6em; opacity: 0.6; margin-top: 8px; }
+
+  /* Zone de diagnostic (en bas à gauche), activée avec DEBUG = true plus bas */
+  #debug {
+    position: absolute; left: 20px; bottom: 20px;
+    color: #9f9; font: 16px/1.4 monospace; white-space: pre; display: none;
+  }
+
+  /* Message "clique" : visible seulement si le navigateur bloque le son.
+     Dans OBS, il ne s'affiche pas. */
+  #clic {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,.7); color: #fff; font-size: 32px; cursor: pointer;
+  }
+
+  #commandes {
+  display: flex;
+  gap: 16px;
+  }
+
+  #commandes button {
+    padding: 10px 18px;
+    border: 1px solid rgba(255,255,255,.35);
+    border-radius: 8px;
+    background: rgba(255,255,255,.1);
+    color: var(--couleur-texte);
+    font: inherit;
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  #commandes button:hover {
+    background: rgba(255,255,255,.22);
+  }
+
+  #etoiles {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#scene { z-index: 1; }
+#debug { z-index: 2; }
+#clic { z-index: 3; }
+
+#label-stream {
+  position: absolute;
+  top: 400px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(242, 242, 242, 0.75);
+  font-size: 32px;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+}
+
+#progression {
+  width: min(420px, 70vw);
+  height: 4px;
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+#barre-progression {
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(255, 70, 90);
+}
+
+
+</style>
+</head>
+<body>
+  <canvas id="etoiles" aria-hidden="true"></canvas>
+
+<div id="scene">
+  <div id="label-stream">Stream starting soon</div>
+
+  <img id="logo" src="logo.png" alt="Logo">
+  <div id="musique"></div>
+
+  <div id="progression">
+    <div id="barre-progression"></div>
+  </div>
+
+  <div id="commandes">
+    <button id="precedent" type="button">⏮ Précédent</button>
+    <button id="suivant" type="button">Suivant ⏭</button>
+  </div>
+</div>
+
+
+<div id="clic">Clique pour lancer la musique</div>
+<div id="debug"></div>
+
+
+
+<audio id="audio"></audio>
+
+<script>
+/* ============================================================
+   2) RÉGLAGES DE LA MUSIQUE : change les valeurs ici
+   ============================================================ <div id="debug"></div>*/
+
+// Ta playlist. Mets tes fichiers dans le dossier "musique".
+//
+// Pour RETIRER un morceau pendant la diffusion : passe "actif" à false
+//   (il reste dans la liste, mais il ne sera jamais joué).
+// Pour le REMETTRE : repasse "actif" à true.
+// Pour AJOUTER un morceau : copie une ligne et change les textes.
+// Après chaque modification : clic droit sur la source OBS >
+//   "Actualiser le cache du navigateur actuel".
+const audio = document.getElementById("audio");
+const logo = document.getElementById("logo");
+const texte = document.getElementById("musique");
+const clic = document.getElementById("clic");
+
+const barreProgression = document.getElementById("barre-progression");
+
+audio.addEventListener("timeupdate", () => {
+  if (audio.duration) {
+    const pourcentage = (audio.currentTime / audio.duration) * 100;
+    barreProgression.style.width = pourcentage + "%";
+  }
+});
+
+audio.addEventListener("loadedmetadata", () => {
+  barreProgression.style.width = "0%";
+});
+
+
+const PLAYLIST = [
+
+  { actif: true,  fichier: "musique/fire-ice.mp3",
+    titre: "Fire & Ice (Instrumental)", artiste: "Rarin" },
+  
+  { actif: true,  fichier: "musique/swim.wav",
+    titre: "Swim (Instru)",         artiste: "Chase Atlantic" },
+
+  { actif: true,  fichier: "musique/My-City.wav",
+    titre: "My City (Instru)",         artiste: "Rarin" },
+
+  { actif: true,  fichier: "musique/All-in-you.wav",
+    titre: "All in you (Instru)",         artiste: "Tano" },
+
+  { actif: true,  fichier: "musique/Gassed-Up.wav",
+    titre: "Gassed Up! (Instru)",         artiste: "Bri-C" },
+
+  { actif: true,  fichier: "musique/On-My-Own.wav",
+    titre: "On My Own",         artiste: "Kyle The Hooligan" },
+
+  { actif: true,  fichier: "musique/YESSIR.wav",
+    titre: "Yessir (Instru)",         artiste: "Rarin" },
+];
+
+const MELANGER_PLAYLIST = true;   // true = ordre aléatoire
+const VOLUME            = 0.8;     // de 0 (muet) à 1 (max)
+const AFFICHER_ARTISTE  = true;    // false = cache la ligne de l'artiste
+const DEBUG             = true;    // true = affiche des infos de diagnostic en bas à gauche
+                                   // (mets false quand tout marche)
+
+/* ============================================================
+   3) RÉGLAGES DE L'ANIMATION DU LOGO
+   ============================================================ */
+const COULEUR_GLOW     = "255, 70, 90";  // rouge, vert, bleu (0 à 255)
+const GLOW_MINI        = 0;     // taille du halo quand c'est calme
+const GLOW_MAXI        = 100;    // taille du halo sur les gros basses
+const PULSATION_LOGO   = 15;  // 0 = le logo ne grossit pas, 0.1 = grossit de 10 %
+const SENSIBILITE      = 0.005;   // plus grand = réagit plus fort au son
+const LISSAGE          = 0.1;  // petit = mouvement doux, grand = mouvement nerveux (0 à 1)
+
+
+/* ============================================================
+   4) LE CODE (tu n'as normalement pas besoin d'y toucher)
+   ============================================================ */
+
+
+// --- Playlist ---
+let ordre = PLAYLIST.map((_, i) => i).filter(i => PLAYLIST[i].actif !== false);
+if (MELANGER_PLAYLIST) {
+  for (let i = ordre.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ordre[i], ordre[j]] = [ordre[j], ordre[i]];
+  }
+}
+
+let position = 0;
+
+let morceauEnCours = null;
+let erreurAudio = "";
+
+function lireMorceau() {
+  morceauEnCours = PLAYLIST[ordre[position]];
+  audio.src = morceauEnCours.fichier;
+  audio.volume = VOLUME;
+  texte.style.opacity = 0;
+  ctx.resume();
+  audio.play().catch(() => { clic.style.display = "flex"; });
+}
+
+function morceauSuivant() {
+  position = (position + 1) % ordre.length;
+  lireMorceau();
+}
+
+function morceauPrecedent() {
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+    return;
+  }
+
+  position = (position - 1 + ordre.length) % ordre.length;
+  lireMorceau();
+}
+
+document.getElementById("suivant").addEventListener("click", morceauSuivant);
+document.getElementById("precedent").addEventListener("click", morceauPrecedent);
+
+
+// Le nom s'affiche seulement quand le son démarre vraiment
+audio.addEventListener("playing", () => {
+  erreurAudio = "";
+  const m = morceauEnCours;
+  texte.innerHTML = "♪ " + m.titre +
+    (AFFICHER_ARTISTE && m.artiste ? "<small>" + m.artiste + "</small>" : "");
+  texte.style.opacity = 1;
+});
+
+// Si un fichier est introuvable ou illisible, on passe au suivant
+audio.addEventListener("error", () => {
+  erreurAudio = "fichier illisible ou introuvable : " + morceauEnCours.fichier;
+  setTimeout(() => { position = (position + 1) % ordre.length; lireMorceau(); }, 2000);
+});
+
+audio.addEventListener("ended", morceauSuivant);
+
+
+// --- Analyse du son ---
+const ctx      = new AudioContext();
+const source   = ctx.createMediaElementSource(audio);
+const analyseur = ctx.createAnalyser();
+analyseur.fftSize = 2048;
+source.connect(analyseur);
+analyseur.connect(ctx.destination);
+const donnees = new Uint8Array(analyseur.frequencyBinCount);
+
+let percussionPrecedente = 0;
+
+function moyenneBande(minHz, maxHz) {
+  const frequenceParCase = ctx.sampleRate / analyseur.fftSize;
+  const debut = Math.max(0, Math.floor(minHz / frequenceParCase));
+  const fin = Math.min(donnees.length - 1, Math.ceil(maxHz / frequenceParCase));
+
+  let somme = 0;
+  for (let i = debut; i <= fin; i++) somme += donnees[i];
+
+  return fin >= debut ? somme / (fin - debut + 1) / 255 : 0;
+}
+
+
+let basses = 0;   // niveau des basses, lissé (0 à 1)
+let reactionEtoiles = 0;
+let pic = 0;      // plus haut niveau brut entendu (sert au diagnostic)
+const debugEl = document.getElementById("debug");
+
+const canvasEtoiles = document.getElementById("etoiles");
+const dessinEtoiles = canvasEtoiles.getContext("2d");
+const etoiles = [];
+
+function redimensionnerEtoiles() {
+  const ratio = window.devicePixelRatio || 1;
+  canvasEtoiles.width = window.innerWidth * ratio;
+  canvasEtoiles.height = window.innerHeight * ratio;
+  dessinEtoiles.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+  // Réinitialise les étoiles et les répartit sur l'écran.
+  etoiles.length = 0;
+
+  for (let i = 0; i < 130; i++) {
+    etoiles.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      rayon: 0.05 + Math.random() * 0.1,
+      phase: Math.random() * Math.PI * 2,
+      vitesse: 0.01 + Math.random() * 0.2,
+      vie: Math.random(),
+      vitesseVie: 0.0001 + Math.random() * 0.000005
+    });
+  }
+}
+
+function dessinerEtoiles() {
+  dessinEtoiles.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+  for (const e of etoiles) {
+    // Déplacement lent vers le haut ; l’étoile revient en bas de l’écran.
+    e.y -= e.vitesse;
+    if (e.y < -4) {
+      e.y = window.innerHeight + 4;
+      e.x = Math.random() * window.innerWidth;
+    }
+
+    // Cycle de fondu : apparition, disparition, puis réapparition.
+    e.vie += e.vitesseVie;
+    if (e.vie >= 1) e.vie = 0;
+    const fondu = Math.sin(Math.PI * e.vie);
+
+    const scintillement =
+      (Math.sin(performance.now() / 700 + e.phase) + 1) / 2;
+    const rayon = e.rayon + reactionEtoiles * 1;
+    const opacite = Math.min(
+      1,
+      (0.2 + scintillement * 0.7 + reactionEtoiles * 1.5) * fondu
+    );
+
+    dessinEtoiles.beginPath();
+    dessinEtoiles.arc(e.x, e.y, rayon, 0, Math.PI * 2);
+    dessinEtoiles.fillStyle = `rgba(255, 150, 165, ${opacite})`;
+    dessinEtoiles.fill();
+  }
+}
+
+window.addEventListener("resize", redimensionnerEtoiles);
+redimensionnerEtoiles();
+
+
+// Si le navigateur met le moteur audio en veille, on le relance toutes les secondes
+setInterval(() => { if (ctx.state === "suspended") ctx.resume(); }, 1000);
+
+function animer() {
+  requestAnimationFrame(animer);
+  analyseur.getByteFrequencyData(donnees);
+
+  // On prend les 8 premières fréquences = les basses
+ const basse = moyenneBande(35, 160);
+  const percussion = moyenneBande(1500, 7000);
+
+  // Réagit surtout aux basses et aux hausses rapides de percussion
+  const attaque = Math.max(0, percussion - percussionPrecedente);
+  percussionPrecedente = percussion;
+
+ // 70 % basses continues, 30 % attaques de percussion
+const brut = (basse * 0.25 + attaque * 3.0) * SENSIBILITE * 20;
+const niveau = brut / (brut + 0.6);
+
+basses += (niveau - basses) * LISSAGE;
+
+const impactEtoiles = Math.min(1, (basse * 0.25 + attaque * 3.0) * 8);
+reactionEtoiles += (impactEtoiles - reactionEtoiles) * 0.2;
+
+dessinerEtoiles();
+
+
+  // Diagnostic
+  pic = Math.max(pic, Math.max(...donnees));
+  if (DEBUG) {
+    debugEl.style.display = "block";
+    let verdict = "OK";
+    if (erreurAudio) verdict = erreurAudio;
+    else if (ctx.state !== "running") verdict = "moteur audio bloqué (état: " + ctx.state + ")";
+    else if (!audio.paused && audio.currentTime > 2 && pic === 0)
+      verdict = "ANALYSE IMPOSSIBLE : le navigateur bloque le son du fichier local";
+    debugEl.textContent =
+      "moteur audio : " + ctx.state + "\n" +
+      "lecture      : " + (audio.paused ? "en pause" : "en cours, " + audio.currentTime.toFixed(1) + "s") + "\n" +
+      "niveau max   : " + pic + "\n" +
+      "verdict      : " + verdict;
+  }
+
+  const glow  = GLOW_MINI + basses * (GLOW_MAXI - GLOW_MINI);
+  const alpha = 0.35 + basses * 0.65;
+  logo.style.filter    = `drop-shadow(0 0 ${glow}px rgba(${COULEUR_GLOW}, ${alpha}))`;
+  logo.style.transform = `scale(${1 + basses * PULSATION_LOGO})`;
+}
+
+// --- Démarrage ---
+clic.addEventListener("click", () => {
+  ctx.resume();
+  clic.style.display = "none";
+  audio.play();
+});
+
+lireMorceau();
+animer();
+</script>
+</body>
+
+</html>
