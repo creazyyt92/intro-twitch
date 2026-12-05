@@ -115,11 +115,6 @@
 </div>
 
 
-<div id="clic">Clique pour lancer la musique</div>
-
-
-
-
 <audio id="audio"></audio>
 
 <script>
@@ -138,7 +133,6 @@
 const audio = document.getElementById("audio");
 const logo = document.getElementById("logo");
 const texte = document.getElementById("musique");
-const clic = document.getElementById("clic");
 
 const barreProgression = document.getElementById("barre-progression");
 
@@ -220,7 +214,7 @@ function lireMorceau() {
   audio.volume = VOLUME;
   texte.style.opacity = 0;
   ctx.resume();
-  audio.play().catch(() => { clic.style.display = "flex"; });
+  audio.play().catch(error => console.warn("Lecture automatique bloquée :", error));
 }
 
 function morceauSuivant() {
@@ -381,12 +375,7 @@ function animer() {
 }
 
 
-// --- Démarrage ---
-clic.addEventListener("click", () => {
-  ctx.resume();
-  clic.style.display = "none";
-  audio.play();
-});
+
 
 lireMorceau();
 animer();
